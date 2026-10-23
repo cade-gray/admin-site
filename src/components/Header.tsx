@@ -1,41 +1,37 @@
 import { Link } from "react-router-dom";
-import { LoginProps } from "../interfaces/LoginPropsInterface";
+import { SessionProps } from "../interfaces/SessionPropsInterface";
 import { useState, useRef, useEffect } from "react";
-import { logoutPost } from "../lib/logoutPost.ts";
-const Header: React.FC<LoginProps> = ({ loggedIn, setLoggedIn }) => {
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const dropdownRef = useRef(null);
+import { logout, redirectToLogin } from "../lib/api";
 
+const Header: React.FC<SessionProps> = ({ username }) => {
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const dropdownRef = useRef<HTMLLIElement>(null);
+
+  // Ends the session for every app under cadegray.dev, then shows the login
+  // page rather than leaving a signed-out panel on screen.
   const handleLogout = async () => {
-    logoutPost();
-    sessionStorage.removeItem("cg-admin-token");
-    setLoggedIn(false);
+    await logout();
+    redirectToLogin();
   };
 
   const closeDropdown = () => {
     setDropdownOpen(false);
   };
 
-  const handleDocumentClick = (event) => {
-    if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-      closeDropdown();
-    }
-  };
-
   useEffect(() => {
-    if (dropdownOpen) {
-      document.addEventListener("click", handleDocumentClick);
-    } else {
-      document.removeEventListener("click", handleDocumentClick);
-    }
+    if (!dropdownOpen) return;
+
+    const handleDocumentClick = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        closeDropdown();
+      }
+    };
+
+    document.addEventListener("click", handleDocumentClick);
     return () => {
       document.removeEventListener("click", handleDocumentClick);
     };
   }, [dropdownOpen]);
-
-  if (!loggedIn) {
-    return null;
-  }
 
   return (
     <ul className="flex items-center justify-between bg-slate-800/80 border-b border-slate-700 text-neutral-100 p-3 shadow-lg min-w-full font-mono">
@@ -47,6 +43,8 @@ const Header: React.FC<LoginProps> = ({ loggedIn, setLoggedIn }) => {
         <button
           onClick={() => setDropdownOpen(!dropdownOpen)}
           className="focus:outline-none"
+          aria-label="Menu"
+          aria-expanded={dropdownOpen}
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -56,15 +54,18 @@ const Header: React.FC<LoginProps> = ({ loggedIn, setLoggedIn }) => {
             stroke="currentColor"
           >
             <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
               d="M4 6h16M4 12h16M4 18h16"
             />
           </svg>
         </button>
         {dropdownOpen && (
-          <ul className="absolute top-8 right-1 bg-slate-800 border border-slate-600 w-48 text-center shadow-xl rounded-xl overflow-hidden">
+          <ul className="absolute top-8 right-1 bg-slate-800 border border-slate-600 w-48 text-center shadow-xl rounded-xl overflow-hidden z-10">
+            <li className="text-sm p-3 text-slate-400 border-b border-slate-700 truncate">
+              {username}
+            </li>
             <Link to="/home" onClick={closeDropdown}>
               <li className="text-lg md:text-xl p-3 hover:bg-slate-700 border-b border-slate-700 transition">
                 Home

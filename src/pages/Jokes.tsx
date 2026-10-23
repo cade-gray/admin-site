@@ -6,10 +6,14 @@
  * TODO: Move joke pulling and submission to a component. Functions to be placed in lib folder.
  */
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { LoginProps } from "../interfaces/LoginPropsInterface";
-import { logoutPost } from "../lib/logoutPost.ts";
+import { adminFetch, jokedleFetch, UnauthorizedError } from "../lib/api";
 import JokeSequence from "../components/JokeSequence.tsx";
+
+// An expired session is already on its way to the login page, so there is
+// nothing to report to someone who is about to leave this page.
+const report = (message: string, error: unknown) => {
+  if (!(error instanceof UnauthorizedError)) alert(message + error);
+};
 
 interface Joke {
   jokeId: number;
@@ -43,13 +47,7 @@ const rowStyles = "block md:table-row py-2 md:py-0 transition";
 const cellStyles =
   "block md:table-cell align-top px-4 py-1.5 md:py-3 before:block before:text-xs before:uppercase before:tracking-wider before:text-slate-500 before:content-[attr(data-label)] md:before:content-none";
 
-const Jokes: React.FC<LoginProps> = ({
-  loggedIn,
-  setLoggedIn,
-  username,
-  setUsername,
-}) => {
-  const navigate = useNavigate();
+const Jokes: React.FC = () => {
   //const [history, setHistory] = useState([]);
   const [setup, setSetup] = useState("");
   const [punchline, setPunchline] = useState("");
@@ -85,76 +83,25 @@ const Jokes: React.FC<LoginProps> = ({
 
   // Possibly move this to a lib folder
   const fetchJokes = async () => {
-    const tokenString = sessionStorage.getItem("cg-admin-token");
-    if (!tokenString) {
-      setLoggedIn(false);
-      return;
+    try {
+      const response = await jokedleFetch("/joke/all");
+      // Prevent page from erroring from bad response
+      if (!response.ok) return;
+      setJokes(await response.json());
+    } catch (error) {
+      report("Error pulling all jokes: ", error);
     }
-    const { user, token } = JSON.parse(tokenString);
-    // Fetch users from API
-    const fetchData = async () => {
-      try {
-        const response = await fetch(
-          "https://jokedle-api.cadegray.dev/joke/all",
-          {
-            method: "GET",
-            headers: {
-              Authorization: `Bearer ${token}`,
-              "X-User": user,
-            },
-          },
-        );
-        // Prevent page from erroring from bad response
-        if (!response.ok) {
-          const responseCode = response.status;
-          if (responseCode === 401) {
-            logoutPost();
-            sessionStorage.removeItem("cg-admin-token"); // Remove token since it does not exist in database
-            setLoggedIn(false);
-          }
-          return;
-        } else {
-          const data = await response.json();
-          setJokes(data);
-        }
-      } catch (error) {
-        alert("Error pulling all jokes: " + error);
-      }
-    };
-    fetchData();
   };
 
   const fetchSubmissions = async () => {
-    const tokenString = sessionStorage.getItem("cg-admin-token");
-    if (!tokenString) {
-      setLoggedIn(false);
-      return;
-    }
-    const { user, token } = JSON.parse(tokenString);
     setSubmissionsLoading(true);
     try {
-      const response = await fetch(
-        "https://jokedle-api.cadegray.dev/joke/submission/all",
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "X-User": user,
-          },
-        },
-      );
-      if (!response.ok) {
-        if (response.status === 401) {
-          logoutPost();
-          sessionStorage.removeItem("cg-admin-token"); // Remove token since it does not exist in database
-          setLoggedIn(false);
-        }
-        return;
-      }
+      const response = await jokedleFetch("/joke/submission/all");
+      if (!response.ok) return;
       const data = await response.json();
       setSubmissions(data ?? []);
     } catch (error) {
-      alert("Error pulling joke submissions: " + error);
+      report("Error pulling joke submissions: ", error);
     } finally {
       setSubmissionsLoading(false);
     }
@@ -168,30 +115,12 @@ const Jokes: React.FC<LoginProps> = ({
     ) {
       return;
     }
-    const tokenString = sessionStorage.getItem("cg-admin-token");
-    if (!tokenString) {
-      setLoggedIn(false);
-      return;
-    }
-    const { user, token } = JSON.parse(tokenString);
     setDeletingId(submission.submissionId);
     try {
-      const response = await fetch(
-        `https://jokedle-api.cadegray.dev/joke/submission/${submission.submissionId}`,
-        {
-          method: "DELETE",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "X-User": user,
-          },
-        },
+      const response = await jokedleFetch(
+        `/joke/submission/${submission.submissionId}`,
+        { method: "DELETE" },
       );
-      if (response.status === 401) {
-        logoutPost();
-        sessionStorage.removeItem("cg-admin-token");
-        setLoggedIn(false);
-        return;
-      }
       const data = await response.json();
       if (response.ok && data.success !== false) {
         setSubmissions((current) =>
@@ -203,7 +132,7 @@ const Jokes: React.FC<LoginProps> = ({
         alert("Error deleting submission: " + (data.error ?? response.status));
       }
     } catch (error) {
-      alert("Error deleting submission: " + error);
+      report("Error deleting submission: ", error);
     } finally {
       setDeletingId(null);
     }
@@ -217,28 +146,22 @@ const Jokes: React.FC<LoginProps> = ({
       formattedPunchline: formattedPunchline,
       source: source || null,
     };
-    const tokenString = sessionStorage.getItem("cg-admin-token");
-    if (!tokenString) {
-      setLoggedIn(false);
-      return;
-    }
-    const { user, token } = JSON.parse(tokenString);
-    const response = await fetch("https://jokedle-api.cadegray.dev/joke", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-        "X-User": user,
-      },
-      body: JSON.stringify({ joke }),
-    });
+    try {
+      const response = await jokedleFetch("/joke", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ joke }),
+      });
 
-    const data = await response.json();
-    if (data.success) {
-      clearForm();
-      fetchJokes();
-    } else {
-      alert("Error submitting joke: " + data.error);
+      const data = await response.json();
+      if (data.success) {
+        clearForm();
+        fetchJokes();
+      } else {
+        alert("Error submitting joke: " + data.error);
+      }
+    } catch (error) {
+      report("Error submitting joke: ", error);
     }
   };
 
@@ -280,39 +203,20 @@ const Jokes: React.FC<LoginProps> = ({
 
   const saveEdit = async () => {
     if (editingId === null) return;
-    const tokenString = sessionStorage.getItem("cg-admin-token");
-    if (!tokenString) {
-      setLoggedIn(false);
-      return;
-    }
-    const { user, token } = JSON.parse(tokenString);
     setSaving(true);
     try {
-      const response = await fetch(
-        `https://jokedle-api.cadegray.dev/joke/id/${editingId}`,
-        {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-            "X-User": user,
+      const response = await jokedleFetch(`/joke/id/${editingId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          joke: {
+            setup,
+            punchline,
+            formattedPunchline,
+            source: source || null,
           },
-          body: JSON.stringify({
-            joke: {
-              setup,
-              punchline,
-              formattedPunchline,
-              source: source || null,
-            },
-          }),
-        },
-      );
-      if (response.status === 401) {
-        logoutPost();
-        sessionStorage.removeItem("cg-admin-token");
-        setLoggedIn(false);
-        return;
-      }
+        }),
+      });
       const data = await response.json();
       if (response.ok && data.success !== false) {
         cancelEdit();
@@ -321,21 +225,16 @@ const Jokes: React.FC<LoginProps> = ({
         alert("Error updating joke: " + (data.error ?? response.status));
       }
     } catch (error) {
-      alert("Error updating joke: " + error);
+      report("Error updating joke: ", error);
     } finally {
       setSaving(false);
     }
   };
 
   useEffect(() => {
-    if (!loggedIn) {
-      navigate("/");
-    }
-  }, [loggedIn, navigate]);
-  useEffect(() => {
     fetchJokes();
     fetchSubmissions();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // on mount only: both lists are refreshed by hand after any change
   return (
     <div className="text-neutral-200 max-w-5xl mx-auto pb-10">
       <h1 className="text-2xl sm:text-3xl font-mono m-3 text-neutral-100">
@@ -446,37 +345,27 @@ const Jokes: React.FC<LoginProps> = ({
           className="bg-sky-500 hover:bg-sky-400 text-white font-medium p-2 rounded-lg shadow-md transition w-full sm:w-64"
           onClick={async () => {
             // TODO: Seperate this into a function and place in lib folder
-            const tokenString = sessionStorage.getItem("cg-admin-token");
-            const { user, token } = JSON.parse(tokenString);
-            const password = {
-              password:
-                "pw4extrasecurityincasetokeniscompromisednotmuchsecurebutbetterthannothing",
-            };
-            const response = await fetch("https://admin-api.cadegray.dev/joke", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
+            try {
+              // POST /joke reads no body; the session alone authorizes it.
+              const response = await adminFetch("/joke", { method: "POST" });
+              const data = await response.json();
+              const pulledJoke = data?.joke ?? data;
 
-                Authorization: `Bearer ${token}`,
-                "X-User": user,
-              },
-              body: JSON.stringify({ user, password }),
-            });
-            const data = await response.json();
-            const pulledJoke = data?.joke ?? data;
+              if (!pulledJoke?.setup || !pulledJoke?.punchline) {
+                alert("Error pulling joke: unexpected API response");
+                return;
+              }
 
-            if (!pulledJoke?.setup || !pulledJoke?.punchline) {
-              alert("Error pulling joke: unexpected API response");
-              return;
+              setSetup(pulledJoke.setup);
+              setPunchline(pulledJoke.punchline);
+              setFormattedPunchline(
+                pulledJoke.formattedPunchline ?? pulledJoke.punchline,
+              );
+              setSource(pulledJoke.source ?? "");
+              setLoadedSubmissionId(null);
+            } catch (error) {
+              report("Error pulling joke: ", error);
             }
-
-            setSetup(pulledJoke.setup);
-            setPunchline(pulledJoke.punchline);
-            setFormattedPunchline(
-              pulledJoke.formattedPunchline ?? pulledJoke.punchline,
-            );
-            setSource(pulledJoke.source ?? "");
-            setLoadedSubmissionId(null);
           }}
         >
           Pull New Joke from Dad Jokes API
@@ -590,12 +479,7 @@ const Jokes: React.FC<LoginProps> = ({
           )}
         </div>
       </div>
-      <JokeSequence
-        loggedIn={loggedIn}
-        setLoggedIn={setLoggedIn}
-        username={username}
-        setUsername={setUsername}
-      />
+      <JokeSequence />
       <div className={`${cardStyles} overflow-hidden`}>
         <h2 className="text-lg sm:text-xl font-mono text-neutral-100 px-4 sm:px-5 pt-4 pb-2">
           Joke Database

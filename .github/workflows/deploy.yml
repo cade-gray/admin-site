@@ -39,7 +39,12 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          platforms: linux/amd64
           push: true
+          build-args: |
+            VITE_API_URL=${{ vars.VITE_API_URL }}
+            VITE_JOKEDLE_API_URL=${{ vars.VITE_JOKEDLE_API_URL }}
+            VITE_LOGIN_URL=${{ vars.VITE_LOGIN_URL }}
           tags: |
             ghcr.io/cade-gray/admin-site:latest
             ghcr.io/cade-gray/admin-site:${{ github.sha }}

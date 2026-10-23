@@ -1,57 +1,38 @@
-import React, { useEffect, useState } from "react";
-import { LoginProps } from "../interfaces/LoginPropsInterface";
+import { useEffect, useState } from "react";
+import { jokedleFetch, UnauthorizedError } from "../lib/api";
 
-const JokeSequence: React.FC<LoginProps> = () => {
+const JokeSequence: React.FC = () => {
   const [sequence, setSequence] = useState(0);
 
   const updateSequence = async () => {
-    const tokenString = sessionStorage.getItem("cg-admin-token");
-    if (!tokenString) {
-      alert("Please log in again");
-      return;
-    }
-    const { user, token } = JSON.parse(tokenString);
-    const response = await fetch(
-      "https://jokedle-api.cadegray.dev/joke/sequence",
-      {
+    try {
+      const response = await jokedleFetch("/joke/sequence", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-          "X-User": user,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ sequenceNbr: sequence }),
-      },
-    );
-    if (response.ok) {
-      alert("Sequence updated");
-    } else {
-      alert("Error updating sequence");
+      });
+      alert(response.ok ? "Sequence updated" : "Error updating sequence");
+    } catch (error) {
+      // An expired session is already redirecting to the login page.
+      if (!(error instanceof UnauthorizedError)) alert("Error updating sequence: " + error);
     }
   };
+
   const getSequence = async () => {
-    const tokenString = sessionStorage.getItem("cg-admin-token");
-    if (!tokenString) {
-      alert("Please log in again");
-      return;
+    try {
+      const response = await jokedleFetch("/joke/sequence");
+      if (!response.ok) return;
+      const data = await response.json();
+      setSequence(data?.sequenceNbr ?? data?.[0]?.sequenceNbr ?? 0);
+    } catch (error) {
+      if (!(error instanceof UnauthorizedError)) alert("Error pulling sequence: " + error);
     }
-    const { user, token } = JSON.parse(tokenString);
-    const response = await fetch(
-      "https://jokedle-api.cadegray.dev/joke/sequence",
-      {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "X-User": user,
-        },
-      },
-    );
-    const data = await response.json();
-    setSequence(data?.sequenceNbr ?? data?.[0]?.sequenceNbr ?? 0);
   };
+
   useEffect(() => {
     getSequence();
   }, []); // Empty array ensures that effect is only run on mount
+
   return (
     <div className="flex justify-center flex-col bg-slate-800/60 border border-slate-700 m-3 sm:m-5 p-4 sm:p-6 rounded-xl shadow-lg">
       <h1 className="text-lg sm:text-xl font-mono text-center text-neutral-100">
