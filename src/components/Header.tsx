@@ -1,15 +1,18 @@
 import { Link } from "react-router-dom";
 import { LoginProps } from "../interfaces/LoginPropsInterface";
 import { useState, useRef, useEffect } from "react";
-import { logoutPost } from "../lib/logoutPost.ts";
-const Header: React.FC<LoginProps> = ({ loggedIn, setLoggedIn }) => {
+
+type HeaderProps = LoginProps & {
+  /** Signs out of this panel and of login.cadegray.dev. */
+  onSignOut: () => Promise<void>;
+};
+
+const Header: React.FC<HeaderProps> = ({ loggedIn, onSignOut }) => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
 
   const handleLogout = async () => {
-    logoutPost();
-    sessionStorage.removeItem("cg-admin-token");
-    setLoggedIn(false);
+    await onSignOut();
   };
 
   const closeDropdown = () => {
