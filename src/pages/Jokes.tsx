@@ -462,7 +462,13 @@ const Jokes: React.FC<LoginProps> = ({
               },
               body: JSON.stringify({ user, password }),
             });
-            const data = await response.json();
+            // admin-api pulls the joke from JokeAPI (jokeapi.dev) and
+            // answers {setup, punchline, source}, or {error} when it can't.
+            const data = await response.json().catch(() => null);
+            if (!response.ok) {
+              alert("Error pulling joke: " + (data?.error ?? response.status));
+              return;
+            }
             const pulledJoke = data?.joke ?? data;
 
             if (!pulledJoke?.setup || !pulledJoke?.punchline) {
@@ -479,7 +485,7 @@ const Jokes: React.FC<LoginProps> = ({
             setLoadedSubmissionId(null);
           }}
         >
-          Pull New Joke from Dad Jokes API
+          Pull New Joke from JokeAPI
         </button>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
           <label className="flex flex-col gap-1 text-sm text-slate-400">
