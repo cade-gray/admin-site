@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import Home from "./pages/Home";
 import Header from "./components/Header";
 import Jokes from "./pages/Jokes";
+import Users from "./pages/Users";
 import { AuthScreen, primaryButton, secondaryButton } from "./components/AuthScreen";
 import {
   clearSession,
@@ -164,6 +165,17 @@ function App() {
             path="/jokes"
             element={
               <Jokes
+                loggedIn={loggedIn}
+                setLoggedIn={setLoggedIn}
+                username={username}
+                setUsername={setUsername}
+              />
+            }
+          ></Route>
+          <Route
+            path="/users"
+            element={
+              <Users
                 loggedIn={loggedIn}
                 setLoggedIn={setLoggedIn}
                 username={username}

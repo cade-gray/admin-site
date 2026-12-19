@@ -21,7 +21,7 @@
  */
 
 const LOGIN_URL = (import.meta.env.VITE_LOGIN_URL ?? "https://login.cadegray.dev").replace(/\/+$/, "");
-const AUTH_API_URL = (import.meta.env.VITE_AUTH_API_URL ?? "https://admin-api.cadegray.dev").replace(/\/+$/, "");
+export const AUTH_API_URL = (import.meta.env.VITE_AUTH_API_URL ?? "https://admin-api.cadegray.dev").replace(/\/+$/, "");
 
 /** Where every page reads the session from. Keep the shape: { user, token }. */
 const TOKEN_KEY = "cg-admin-token";
