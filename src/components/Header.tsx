@@ -78,6 +78,11 @@ const Header: React.FC<HeaderProps> = ({ loggedIn, onSignOut }) => {
                 Jokes
               </li>
             </Link>
+            <Link to="/users" onClick={closeDropdown}>
+              <li className="text-lg md:text-xl p-3 hover:bg-slate-700 border-b border-slate-700 transition">
+                Users
+              </li>
+            </Link>
             <li className="text-lg md:text-xl p-3 hover:bg-slate-700 transition">
               <button
                 onClick={() => {
